@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Quartz.Extensions.Hosting" />
+    <!-- Needed in the startup project for `dotnet ef`. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Grimoire.Server\Grimoire.Server.csproj" />
+    <!-- Host registers the provider implementations itself (Configuration/*Extensions.cs). -->
+    <ProjectReference Include="..\Grimoire.Server.Database\Grimoire.Server.Database.csproj" />
+    <ProjectReference Include="..\Grimoire.Server.Search\Grimoire.Server.Search.csproj" />
+    <ProjectReference Include="..\Grimoire.Server.FileStorage\Grimoire.Server.FileStorage.csproj" />
+  </ItemGroup>
+
+</Project>

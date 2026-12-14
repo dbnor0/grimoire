@@ -1,0 +1,64 @@
+name: grimoire
+
+services:
+  mariadb:
+    image: docker.io/library/mariadb:11.4
+    container_name: mariadb
+    environment:
+      MARIADB_DATABASE: grimoire
+      MARIADB_USER: grimoire
+      MARIADB_PASSWORD: grimoire
+      MARIADB_ROOT_PASSWORD: grimoire
+    ports:
+      - "3307:3306"   # host 3306 is taken by a native MariaDB Windows service
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.6.0
+    container_name: elasticsearch
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"   # local only
+      ES_JAVA_OPTS: -Xms1g -Xmx1g
+    ports:
+      - "9200:9200"
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:9.6.0
+    container_name: kibana
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+    ports:
+      - "5601:5601"
+    depends_on:
+      - elasticsearch
+
+  seaweedfs:
+    image: docker.io/chrislusf/seaweedfs:4.56
+    container_name: seaweedfs
+    # Master, volume server, filer and S3 gateway in one process. Volumes capped at 1 GB.
+    command: server -dir=/data -s3 -s3.config=/etc/seaweedfs/s3.json -master.volumeSizeLimitMB=1024
+    ports:
+      - "8333:8333"   # S3 API
+      - "8888:8888"   # filer UI (browse buckets under /buckets)
+    volumes:
+      - seaweedfs-data:/data
+      - ./compose/seaweedfs-s3.json:/etc/seaweedfs/s3.json:ro
+
+volumes:
+  mariadb-data:
+  es-data:
+  seaweedfs-data:

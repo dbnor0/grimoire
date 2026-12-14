@@ -1,0 +1,2873 @@
+{
+  "info": {
+    "_postman_id": "6f2c3a1e-7d4b-4c8e-9a51-3b0e2d7f9c10",
+    "name": "Grimoire",
+    "description": "MTG card search: MariaDB source of truth synced to Elasticsearch via a transactional outbox. Use with the 'Grimoire local' environment.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Get health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('mariadb is healthy', () => pm.expect(body.checks.mariadb.status).to.eql('Healthy'));",
+                  "pm.test('elasticsearch is healthy', () => pm.expect(body.checks.elasticsearch.status).to.eql('Healthy'));",
+                  "pm.test('filestorage is healthy', () => pm.expect(body.checks.filestorage.status).to.eql('Healthy'));",
+                  "pm.test('has Server-Timing header', () => pm.response.to.have.header('Server-Timing'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "health"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cards",
+      "item": [
+        {
+          "name": "Create card",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('has Location and ETag', () => { pm.response.to.have.header('Location'); pm.response.to.have.header('ETag'); });",
+                  "pm.test('is Manual', () => pm.expect(pm.response.json().source).to.eql('Manual'));",
+                  "pm.environment.set('cardId', pm.response.json().id);",
+                  "pm.environment.set('etag', pm.response.headers.get('ETag'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Grimoire Golem\",\n  \"typeLine\": \"Artifact Creature - Golem\",\n  \"manaCost\": \"{3}{U}\",\n  \"manaValue\": 4,\n  \"oracleText\": \"Flying\\nWhen Grimoire Golem enters, draw a card.\",\n  \"power\": \"3\",\n  \"toughness\": \"3\",\n  \"colors\": [\n    \"U\"\n  ],\n  \"colorIdentity\": [\n    \"U\"\n  ],\n  \"keywords\": [\n    \"Flying\"\n  ],\n  \"legalities\": {\n    \"modern\": \"Legal\",\n    \"legacy\": \"Banned\"\n  },\n  \"rarity\": \"rare\",\n  \"setCode\": \"grm\",\n  \"priceUsd\": 1.5\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/cards",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards"
+              ]
+            },
+            "description": "Creates a Manual card (no oracleId). Required: name, typeLine. Reaches Elasticsearch through the outbox. Saves cardId and etag."
+          }
+        },
+        {
+          "name": "Get card",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('has ETag', () => pm.response.to.have.header('ETag'));",
+                  "pm.environment.set('etag', pm.response.headers.get('ETag'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cards/{{cardId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards",
+                "{{cardId}}"
+              ]
+            },
+            "description": "Reads MariaDB (the source of truth), so it reflects writes immediately."
+          }
+        },
+        {
+          "name": "Get card (unknown id)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cards/00000000-0000-7000-8000-000000000000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards",
+                "00000000-0000-7000-8000-000000000000"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update card",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('ETag changed', () => pm.expect(pm.response.headers.get('ETag')).to.not.eql(pm.environment.get('etag')));",
+                  "pm.environment.set('etag', pm.response.headers.get('ETag'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "{{etag}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Grimoire Golem\",\n  \"typeLine\": \"Artifact Creature - Golem\",\n  \"manaCost\": \"{3}{U}\",\n  \"manaValue\": 4,\n  \"oracleText\": \"Flying\\nWhen Grimoire Golem enters, draw a card.\",\n  \"power\": \"3\",\n  \"toughness\": \"4\",\n  \"colors\": [\n    \"U\"\n  ],\n  \"colorIdentity\": [\n    \"U\"\n  ],\n  \"keywords\": [\n    \"Flying\"\n  ],\n  \"legalities\": {\n    \"modern\": \"Legal\",\n    \"legacy\": \"Banned\"\n  },\n  \"rarity\": \"rare\",\n  \"setCode\": \"grm\",\n  \"priceUsd\": 1.5\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/cards/{{cardId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards",
+                "{{cardId}}"
+              ]
+            },
+            "description": "Full replace of the writable fields (same body as create). Editing a Scryfall card makes it Manual, so the import stops overwriting it. If-Match is optional."
+          }
+        },
+        {
+          "name": "Update card (stale If-Match)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 412', () => pm.response.to.have.status(412));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "\"00000000-0000-7000-8000-000000000000\""
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Grimoire Golem\",\n  \"typeLine\": \"Artifact Creature - Golem\",\n  \"manaCost\": \"{3}{U}\",\n  \"manaValue\": 4,\n  \"oracleText\": \"Flying\\nWhen Grimoire Golem enters, draw a card.\",\n  \"power\": \"3\",\n  \"toughness\": \"4\",\n  \"colors\": [\n    \"U\"\n  ],\n  \"colorIdentity\": [\n    \"U\"\n  ],\n  \"keywords\": [\n    \"Flying\"\n  ],\n  \"legalities\": {\n    \"modern\": \"Legal\",\n    \"legacy\": \"Banned\"\n  },\n  \"rarity\": \"rare\",\n  \"setCode\": \"grm\",\n  \"priceUsd\": 1.5\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/cards/{{cardId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards",
+                "{{cardId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete card",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "{{etag}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cards/{{cardId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards",
+                "{{cardId}}"
+              ]
+            },
+            "description": "Deletes a Manual card and removes it from every collection (cascade); the outbox removes it from Elasticsearch. Imported (Scryfall) cards return 409. If-Match is optional."
+          }
+        },
+        {
+          "name": "Delete card (already gone)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cards/{{cardId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards",
+                "{{cardId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create card (invalid)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('names the field', () => pm.expect(pm.response.json().errors).to.have.property('colors'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Bad\",\n  \"typeLine\": \"Instant\",\n  \"colors\": [\"P\"]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/cards",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Search cards",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('has items, total, facets', () => { const j = pm.response.json(); pm.expect(j.items).to.be.an('array'); pm.expect(j.total).to.have.property('relation'); pm.expect(j.facets).to.have.property('colors'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cards/search?q=goblin&colors=R&type=creature&sort=relevance&pageSize=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "goblin"
+                },
+                {
+                  "key": "colors",
+                  "value": "R"
+                },
+                {
+                  "key": "type",
+                  "value": "creature"
+                },
+                {
+                  "key": "sort",
+                  "value": "relevance"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Full-text search over the cards index. Params: q, colors (comma-separated W,U,B,R,G), colorMatch (including | exact | atMost), type, mvMin, mvMax, format, rarity, sort (relevance | name | mv | price), pageSize (1-100), cursor (nextCursor of the previous page, same sort)."
+          }
+        },
+        {
+          "name": "Search: fuzzy (lightening bolt)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const names = pm.response.json().items.map(i => i.name);",
+                  "pm.test('Lightning Bolt in top 3', () => pm.expect(names).to.include('Lightning Bolt'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cards/search?q=lightening bolt&pageSize=3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "lightening bolt"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "3"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Search: accent folding (dandan)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const names = pm.response.json().items.map(i => i.name);",
+                  "pm.test('finds Dandân', () => pm.expect(names).to.include('Dandân'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cards/search?q=dandan&pageSize=3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "dandan"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "3"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Search: accent folding (jotun)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const names = pm.response.json().items.map(i => i.name);",
+                  "pm.test('finds Jötun Grunt', () => pm.expect(names).to.include('Jötun Grunt'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cards/search?q=jotun&pageSize=3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "jotun"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "3"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Search: phrase (\"draw a card\")",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('every hit has the phrase (stemmed)', () => pm.response.json().items.forEach(i => pm.expect(i.oracleText.toLowerCase()).to.match(/draws? a card/)));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cards/search?q=\"draw a card\"&pageSize=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "\"draw a card\""
+                },
+                {
+                  "key": "pageSize",
+                  "value": "5"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Search: stemming (draws)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('matches plain \"draw\"', () => pm.expect(pm.response.json().items.some(i => /\\bdraw\\b/i.test(i.oracleText || ''))).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cards/search?q=draws&pageSize=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "draws"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "100"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Search: colors exact (R,G)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('only red-green cards', () => pm.response.json().items.forEach(i => pm.expect(i.colors).to.eql(['R', 'G'])));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cards/search?colors=R,G&colorMatch=exact&pageSize=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "colors",
+                  "value": "R,G"
+                },
+                {
+                  "key": "colorMatch",
+                  "value": "exact"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "100"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Search: format excludes banned (Hogaak in modern)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const names = pm.response.json().items.map(i => i.name);",
+                  "pm.test('banned card excluded', () => pm.expect(names).to.not.include('Hogaak, Arisen Necropolis'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cards/search?q=hogaak arisen necropolis&format=modern",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "hogaak arisen necropolis"
+                },
+                {
+                  "key": "format",
+                  "value": "modern"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Search: deep paging (page 1 by mana value)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test('total is capped (gte)', () => pm.expect(j.total.relation).to.eql('gte'));",
+                  "pm.test('has nextCursor', () => pm.expect(j.nextCursor).to.be.a('string'));",
+                  "pm.environment.set('searchCursor', j.nextCursor);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cards/search?sort=mv&pageSize=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "mv"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "100"
+                }
+              ]
+            },
+            "description": "Saves searchCursor; run \"next page\" to follow it. Paging past 10,000 hits works because the cursor is search_after, not from/size."
+          }
+        },
+        {
+          "name": "Search: deep paging (next page)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.environment.set('searchCursor', pm.response.json().nextCursor || '');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cards/search?sort=mv&pageSize=100&cursor={{searchCursor}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "mv"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "100"
+                },
+                {
+                  "key": "cursor",
+                  "value": "{{searchCursor}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Search: cursor from another sort (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('names cursor', () => pm.expect(pm.response.json().errors).to.have.property('cursor'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cards/search?sort=name&cursor={{searchCursor}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "name"
+                },
+                {
+                  "key": "cursor",
+                  "value": "{{searchCursor}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Autocomplete",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Lightning Bolt first', () => pm.expect(pm.response.json().items[0].name).to.eql('Lightning Bolt'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cards/autocomplete?prefix=lightning bo&limit=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards",
+                "autocomplete"
+              ],
+              "query": [
+                {
+                  "key": "prefix",
+                  "value": "lightning bo"
+                },
+                {
+                  "key": "limit",
+                  "value": "5"
+                }
+              ]
+            },
+            "description": "Card names for what has been typed so far: every word but the last must be complete, the last may be partial. Names starting with the prefix rank first. limit 1-20 (default 10). Returns { items: [{ id, name }], tookMs }."
+          }
+        },
+        {
+          "name": "Autocomplete (missing prefix)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cards/autocomplete?prefix=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards",
+                "autocomplete"
+              ],
+              "query": [
+                {
+                  "key": "prefix",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "Create user",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('userName', 'user-' + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('has Location and ETag', () => { pm.response.to.have.header('Location'); pm.response.to.have.header('ETag'); });",
+                  "const user = pm.response.json();",
+                  "pm.environment.set('userId', user.id);",
+                  "pm.environment.set('etag', pm.response.headers.get('ETag'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{userName}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ]
+            },
+            "description": "Creates a user. Only `name` is read (trimmed, 1-100 chars). A pre-request script picks a unique name."
+          }
+        },
+        {
+          "name": "Create user (duplicate name)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('names the existing user', () => pm.expect(pm.response.json().existingUserId).to.eql(pm.environment.get('userId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{userName}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ]
+            },
+            "description": "Run after \"Create user\". Names compare case-insensitively."
+          }
+        },
+        {
+          "name": "Get user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('has ETag', () => pm.response.to.have.header('ETag'));",
+                  "pm.environment.set('etag', pm.response.headers.get('ETag'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{{userId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get user (unknown id)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/00000000-0000-7000-8000-000000000000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "00000000-0000-7000-8000-000000000000"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get users",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('has items', () => pm.expect(pm.response.json().items).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users?pageSize=20&cursor=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "pageSize",
+                  "value": "20"
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Keyset pagination in creation order: pass `nextCursor` back as `cursor`."
+          }
+        }
+      ]
+    },
+    {
+      "name": "CollectionCards",
+      "item": [
+        {
+          "name": "Get collection",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('has ETag', () => pm.response.to.have.header('ETag'));",
+                  "pm.test('has items', () => pm.expect(pm.response.json().items).to.be.an('array'));",
+                  "pm.environment.set('etag', pm.response.headers.get('ETag'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userId}}/collection?pageSize=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{{userId}}",
+                "collection"
+              ],
+              "query": [
+                {
+                  "key": "pageSize",
+                  "value": "50"
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Keyset-paginated (pass `nextCursor` back as `cursor`). The ETag is the whole collection's version on every page; send it as If-Match on PUT."
+          }
+        },
+        {
+          "name": "Replace collection",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('reports changes', () => pm.expect(pm.response.json()).to.have.keys('inserted', 'updated', 'deleted', 'unchanged', 'version'));",
+                  "pm.environment.set('etag', pm.response.headers.get('ETag'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "{{etag}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "[\n  {\n    \"cardId\": \"{{cardId}}\",\n    \"finish\": \"Nonfoil\",\n    \"condition\": \"NearMint\",\n    \"quantity\": 4\n  },\n  {\n    \"cardId\": \"{{cardId}}\",\n    \"finish\": \"Foil\",\n    \"condition\": \"NearMint\",\n    \"quantity\": 1,\n    \"notes\": \"binder\"\n  }\n]"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userId}}/collection",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{{userId}}",
+                "collection"
+              ]
+            },
+            "description": "Complete replace, matched by (cardId, finish, condition): new keys inserted, changed quantity/notes updated, missing keys deleted. Needs `userId` (run Users > Create user) and `cardId` set in the environment. If-Match is optional; a stale one returns 412. Unknown cards → 422."
+          }
+        },
+        {
+          "name": "Replace collection (stale If-Match)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 412', () => pm.response.to.have.status(412));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "\"0000000000000000000000000000000000000000000000000000000000000000\""
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "[]"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userId}}/collection",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{{userId}}",
+                "collection"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Replace collection (unknown card)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 422', () => pm.response.to.have.status(422));",
+                  "pm.test('lists the card ids', () => pm.expect(pm.response.json().cardIds).to.include('not-a-card'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "[\n  { \"cardId\": \"not-a-card\", \"finish\": \"Foil\", \"condition\": \"NearMint\", \"quantity\": 1 }\n]"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userId}}/collection",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{{userId}}",
+                "collection"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Search collection",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('every hit carries its entries', () => pm.response.json().items.forEach(i => { pm.expect(i.card).to.have.property('id'); pm.expect(i.entries).to.be.an('array').that.is.not.empty; }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userId}}/collection/search?q=&format=modern&pageSize=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{{userId}}",
+                "collection",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": ""
+                },
+                {
+                  "key": "format",
+                  "value": "modern"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Card search restricted to the cards the user owns: same parameters as GET /api/cards/search. The owned card ids come from MariaDB and become a terms filter on id; the entries (finish, condition, quantity, notes) are read from MariaDB for the page and merged in. An empty collection returns no results without calling Elasticsearch. Run \"Replace collection\" first."
+          }
+        },
+        {
+          "name": "Search collection (unknown user)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/00000000-0000-7000-8000-000000000000/collection/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "00000000-0000-7000-8000-000000000000",
+                "collection",
+                "search"
+              ],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "Clear collection",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.environment.set('etag', pm.response.headers.get('ETag'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "[]"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userId}}/collection",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{{userId}}",
+                "collection"
+              ]
+            },
+            "description": "An empty array deletes every entry."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin",
+      "item": [
+        {
+          "name": "Import cards",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 202', () => pm.response.to.have.status(202));",
+                  "pm.test('has runId', () => pm.expect(pm.response.json().runId).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "description": "Starts a background import of scryfall/oracle-cards.jsonl.gz from file storage. Remove `limit` to import everything. Progress is logged with the IMPORT prefix; 409 while another import runs.",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/import/cards?limit=500",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "import",
+                "cards"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "500"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Reindex cards",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('202, or 409 while one runs', () => pm.expect(pm.response.code).to.be.oneOf([202, 409]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/reindex/cards",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "reindex",
+                "cards"
+              ]
+            },
+            "description": "Background rebuild: new index from MariaDB (template applies) → refresh + count check → atomic alias switch → replay outbox events since the start → delete older indices (keeping one). REINDEX log lines; 409 while one runs."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Diagnostics",
+      "item": [
+        {
+          "name": "Sync status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/diagnostics/sync",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "diagnostics",
+                "sync"
+              ]
+            },
+            "description": "paused, pending, oldestPendingAgeMs, parked, lagMs {events, p50, p95, max} over the last 5 minutes (ProcessedAt − OccurredAt, excluding refresh), and the 20 newest outbox events."
+          }
+        },
+        {
+          "name": "Pause sync",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "true"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/diagnostics/sync/paused",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "diagnostics",
+                "sync",
+                "paused"
+              ]
+            },
+            "description": "Body true pauses the outbox processor, false resumes it (idempotent; a restart resumes). Writes keep committing their outbox events while paused."
+          }
+        },
+        {
+          "name": "Resume sync",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "false"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/diagnostics/sync/paused",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "diagnostics",
+                "sync",
+                "paused"
+              ]
+            },
+            "description": "Body true pauses the outbox processor, false resumes it (idempotent; a restart resumes). Writes keep committing their outbox events while paused."
+          }
+        },
+        {
+          "name": "Probe",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('search saw it', () => pm.expect(pm.response.json().timedOut).to.be.false);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/diagnostics/probe",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "diagnostics",
+                "probe"
+              ]
+            },
+            "description": "Writes a throwaway card and times commit → outbox queue → indexing → realtime GET by id → search (after refresh). The card is deleted afterwards. See the PROBE log line."
+          }
+        },
+        {
+          "name": "Consistency check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/diagnostics/consistency",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "diagnostics",
+                "consistency"
+              ]
+            },
+            "description": "Compares every card id and version in MariaDB with the index: missingInEs, orphanedInEs, staleInEs ({count, ids ≤ 50}). Read-only. Pending outbox events show up as drift until delivered."
+          }
+        },
+        {
+          "name": "Consistency repair",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/diagnostics/consistency/repair",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "diagnostics",
+                "consistency",
+                "repair"
+              ]
+            },
+            "description": "Runs the check, then gives missing/stale cards a new version (an outbox event each, no content change) and queues deletes for orphans. The report shows the state before the repair; check again after ~1 s."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Scenarios",
+      "item": [
+        {
+          "name": "1. Refresh delay",
+          "item": [
+            {
+              "name": "Create scenario card (legal in Modern)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                      "pm.environment.set('scenarioCardId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Scenario Golem\",\n  \"typeLine\": \"Artifact Creature — Golem\",\n  \"manaCost\": \"{3}\",\n  \"manaValue\": 3,\n  \"power\": \"3\",\n  \"toughness\": \"3\",\n  \"rarity\": \"rare\",\n  \"legalities\": {\n    \"modern\": \"Legal\",\n    \"legacy\": \"Legal\"\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/cards",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cards"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Search Modern (after the refresh: found)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Give the sync (~250 ms poll) and the index refresh (1 s) time.",
+                      "setTimeout(() => {}, 1500);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('found', () => pm.expect(pm.response.json().items.some(i => i.id === pm.environment.get('scenarioCardId'))).to.be.true);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/cards/search?q=scenario golem&format=modern",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cards",
+                    "search"
+                  ],
+                  "query": [
+                    {
+                      "key": "q",
+                      "value": "scenario golem"
+                    },
+                    {
+                      "key": "format",
+                      "value": "modern"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Ban it in Modern (PUT the card)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Scenario Golem\",\n  \"typeLine\": \"Artifact Creature — Golem\",\n  \"manaCost\": \"{3}\",\n  \"manaValue\": 3,\n  \"power\": \"3\",\n  \"toughness\": \"3\",\n  \"rarity\": \"rare\",\n  \"legalities\": {\n    \"modern\": \"Banned\",\n    \"legacy\": \"Legal\"\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/cards/{{scenarioCardId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cards",
+                    "{{scenarioCardId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Search Modern immediately (usually still found)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/cards/search?q=scenario golem&format=modern",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cards",
+                    "search"
+                  ],
+                  "query": [
+                    {
+                      "key": "q",
+                      "value": "scenario golem"
+                    },
+                    {
+                      "key": "format",
+                      "value": "modern"
+                    }
+                  ]
+                },
+                "description": "Run right after the ban: the sync takes ~250 ms and search only sees a change after the next refresh (1 s), so the banned card usually still shows. Not asserted: it is a race."
+              }
+            },
+            {
+              "name": "Search Modern after ~1.5 s (gone)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Give the sync (~250 ms poll) and the index refresh (1 s) time.",
+                      "setTimeout(() => {}, 1500);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('not found', () => pm.expect(pm.response.json().items.some(i => i.id === pm.environment.get('scenarioCardId'))).to.be.false);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/cards/search?q=scenario golem&format=modern",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cards",
+                    "search"
+                  ],
+                  "query": [
+                    {
+                      "key": "q",
+                      "value": "scenario golem"
+                    },
+                    {
+                      "key": "format",
+                      "value": "modern"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Probe",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/diagnostics/probe",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "diagnostics",
+                    "probe"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Clean up: delete scenario card",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('204 or 404', () => pm.expect(pm.response.code).to.be.oneOf([204, 404]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/cards/{{scenarioCardId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cards",
+                    "{{scenarioCardId}}"
+                  ]
+                }
+              }
+            }
+          ],
+          "description": "Search is near-real-time. To exaggerate it, set the refresh interval in Kibana Dev Tools: PUT cards/_settings {\"index\":{\"refresh_interval\":\"30s\"}}, run the probe (search visible ~+30 s), then set it back to \"1s\"."
+        },
+        {
+          "name": "2. ES outage",
+          "item": [
+            {
+              "name": "Sync status (before)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/diagnostics/sync",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "diagnostics",
+                    "sync"
+                  ]
+                },
+                "description": "paused, pending, oldestPendingAgeMs, parked, lagMs {events, p50, p95, max} over the last 5 minutes (ProcessedAt − OccurredAt, excluding refresh), and the 20 newest outbox events."
+              }
+            },
+            {
+              "name": "Create card while ES is down (still 201)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                      "pm.environment.set('scenarioCardId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Outage Wisp\",\n  \"typeLine\": \"Creature — Spirit\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/cards",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cards"
+                  ]
+                },
+                "description": "MariaDB is the source of truth: the write and its outbox event commit; delivery waits."
+              }
+            },
+            {
+              "name": "Sync status (pending grows)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('pending > 0 while ES is down', () => pm.expect(pm.response.json().pending).to.be.above(0));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/diagnostics/sync",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "diagnostics",
+                    "sync"
+                  ]
+                },
+                "description": "paused, pending, oldestPendingAgeMs, parked, lagMs {events, p50, p95, max} over the last 5 minutes (ProcessedAt − OccurredAt, excluding refresh), and the 20 newest outbox events."
+              }
+            },
+            {
+              "name": "Collection GET still works (MariaDB only)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/users/{{userId}}/collection",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "users",
+                    "{{userId}}",
+                    "collection"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Collection search fails (503)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 503', () => pm.response.to.have.status(503));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/users/{{userId}}/collection/search",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "users",
+                    "{{userId}}",
+                    "collection",
+                    "search"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Sync status after restarting ES (drained)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('drained', () => pm.expect(pm.response.json().pending).to.eql(0));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/diagnostics/sync",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "diagnostics",
+                    "sync"
+                  ]
+                },
+                "description": "paused, pending, oldestPendingAgeMs, parked, lagMs {events, p50, p95, max} over the last 5 minutes (ProcessedAt − OccurredAt, excluding refresh), and the 20 newest outbox events."
+              }
+            },
+            {
+              "name": "Clean up: delete scenario card",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('204 or 404', () => pm.expect(pm.response.code).to.be.oneOf([204, 404]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/cards/{{scenarioCardId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cards",
+                    "{{scenarioCardId}}"
+                  ]
+                }
+              }
+            }
+          ],
+          "description": "Run \"podman stop elasticsearch\" before the first request and \"podman start elasticsearch\" before \"Sync status after restarting ES\". The processor backs off (up to 60 s) without counting attempts, so nothing is parked; watch the SYNC warnings and the backlog drain. Needs userId (Users → Create user) with a collection."
+        },
+        {
+          "name": "3. Paused sync drift",
+          "item": [
+            {
+              "name": "Create scenario card (legal in Modern)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                      "pm.environment.set('scenarioCardId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Scenario Golem\",\n  \"typeLine\": \"Artifact Creature — Golem\",\n  \"manaCost\": \"{3}\",\n  \"manaValue\": 3,\n  \"power\": \"3\",\n  \"toughness\": \"3\",\n  \"rarity\": \"rare\",\n  \"legalities\": {\n    \"modern\": \"Legal\",\n    \"legacy\": \"Legal\"\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/cards",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cards"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Consistency (clean)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('consistent', () => pm.expect(pm.response.json().isConsistent).to.be.true);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/diagnostics/consistency",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "diagnostics",
+                    "consistency"
+                  ]
+                },
+                "description": "Compares every card id and version in MariaDB with the index: missingInEs, orphanedInEs, staleInEs ({count, ids ≤ 50}). Read-only. Pending outbox events show up as drift until delivered."
+              }
+            },
+            {
+              "name": "Pause sync",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 204', () => pm.response.to.have.status(204));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "true"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/diagnostics/sync/paused",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "diagnostics",
+                    "sync",
+                    "paused"
+                  ]
+                },
+                "description": "Body true pauses the outbox processor, false resumes it (idempotent; a restart resumes). Writes keep committing their outbox events while paused."
+              }
+            },
+            {
+              "name": "Change the card while paused",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Scenario Golem\",\n  \"typeLine\": \"Artifact Creature — Golem\",\n  \"manaCost\": \"{3}\",\n  \"manaValue\": 3,\n  \"power\": \"3\",\n  \"toughness\": \"3\",\n  \"rarity\": \"rare\",\n  \"legalities\": {\n    \"modern\": \"Banned\",\n    \"legacy\": \"Legal\"\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/cards/{{scenarioCardId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cards",
+                    "{{scenarioCardId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Search still shows the old state",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Give the sync (~250 ms poll) and the index refresh (1 s) time.",
+                      "setTimeout(() => {}, 1500);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('found', () => pm.expect(pm.response.json().items.some(i => i.id === pm.environment.get('scenarioCardId'))).to.be.true);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/cards/search?q=scenario golem&format=modern",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cards",
+                    "search"
+                  ],
+                  "query": [
+                    {
+                      "key": "q",
+                      "value": "scenario golem"
+                    },
+                    {
+                      "key": "format",
+                      "value": "modern"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Consistency (drift: 1 stale)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('stale', () => pm.expect(pm.response.json().staleInEs.count).to.be.above(0));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/diagnostics/consistency",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "diagnostics",
+                    "consistency"
+                  ]
+                },
+                "description": "Compares every card id and version in MariaDB with the index: missingInEs, orphanedInEs, staleInEs ({count, ids ≤ 50}). Read-only. Pending outbox events show up as drift until delivered."
+              }
+            },
+            {
+              "name": "Resume sync",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 204', () => pm.response.to.have.status(204));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "false"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/diagnostics/sync/paused",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "diagnostics",
+                    "sync",
+                    "paused"
+                  ]
+                },
+                "description": "Body true pauses the outbox processor, false resumes it (idempotent; a restart resumes). Writes keep committing their outbox events while paused."
+              }
+            },
+            {
+              "name": "Consistency after resume (clean)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('consistent', () => pm.expect(pm.response.json().isConsistent).to.be.true);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/diagnostics/consistency",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "diagnostics",
+                    "consistency"
+                  ]
+                },
+                "description": "Compares every card id and version in MariaDB with the index: missingInEs, orphanedInEs, staleInEs ({count, ids ≤ 50}). Read-only. Pending outbox events show up as drift until delivered."
+              }
+            },
+            {
+              "name": "Clean up: delete scenario card",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('204 or 404', () => pm.expect(pm.response.code).to.be.oneOf([204, 404]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/cards/{{scenarioCardId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cards",
+                    "{{scenarioCardId}}"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Ban propagation",
+          "item": [
+            {
+              "name": "Create scenario card (legal in Modern)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                      "pm.environment.set('scenarioCardId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Scenario Golem\",\n  \"typeLine\": \"Artifact Creature — Golem\",\n  \"manaCost\": \"{3}\",\n  \"manaValue\": 3,\n  \"power\": \"3\",\n  \"toughness\": \"3\",\n  \"rarity\": \"rare\",\n  \"legalities\": {\n    \"modern\": \"Legal\",\n    \"legacy\": \"Legal\"\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/cards",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cards"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Put the card in the collection",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "[\n  { \"cardId\": \"{{scenarioCardId}}\", \"finish\": \"Nonfoil\", \"condition\": \"NearMint\", \"quantity\": 4 }\n]"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/users/{{userId}}/collection",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "users",
+                    "{{userId}}",
+                    "collection"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Collection search Modern (found)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Give the sync (~250 ms poll) and the index refresh (1 s) time.",
+                      "setTimeout(() => {}, 1500);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('found', () => pm.expect(pm.response.json().items.some(i => i.card.id === pm.environment.get('scenarioCardId'))).to.be.true);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/users/{{userId}}/collection/search?format=modern",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "users",
+                    "{{userId}}",
+                    "collection",
+                    "search"
+                  ],
+                  "query": [
+                    {
+                      "key": "format",
+                      "value": "modern"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Ban it in Modern (PUT the card)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Scenario Golem\",\n  \"typeLine\": \"Artifact Creature — Golem\",\n  \"manaCost\": \"{3}\",\n  \"manaValue\": 3,\n  \"power\": \"3\",\n  \"toughness\": \"3\",\n  \"rarity\": \"rare\",\n  \"legalities\": {\n    \"modern\": \"Banned\",\n    \"legacy\": \"Legal\"\n  }\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/cards/{{scenarioCardId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cards",
+                    "{{scenarioCardId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Collection search Modern (dropped)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Give the sync (~250 ms poll) and the index refresh (1 s) time.",
+                      "setTimeout(() => {}, 1500);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('dropped', () => pm.expect(pm.response.json().items.some(i => i.card.id === pm.environment.get('scenarioCardId'))).to.be.false);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/users/{{userId}}/collection/search?format=modern",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "users",
+                    "{{userId}}",
+                    "collection",
+                    "search"
+                  ],
+                  "query": [
+                    {
+                      "key": "format",
+                      "value": "modern"
+                    }
+                  ]
+                },
+                "description": "No collection-specific sync: collection search queries the cards index, so the one card update reaches both searches."
+              }
+            },
+            {
+              "name": "Card search Modern (dropped too)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('not found', () => pm.expect(pm.response.json().items.some(i => i.id === pm.environment.get('scenarioCardId'))).to.be.false);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/cards/search?q=scenario golem&format=modern",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cards",
+                    "search"
+                  ],
+                  "query": [
+                    {
+                      "key": "q",
+                      "value": "scenario golem"
+                    },
+                    {
+                      "key": "format",
+                      "value": "modern"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Clean up: delete scenario card",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('204 or 404', () => pm.expect(pm.response.code).to.be.oneOf([204, 404]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/cards/{{scenarioCardId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cards",
+                    "{{scenarioCardId}}"
+                  ]
+                }
+              }
+            }
+          ],
+          "description": "Replaces the user's collection with the scenario card; deleting the card at the end removes it from the collection (cascade). Needs userId."
+        },
+        {
+          "name": "6. Mapping change",
+          "item": [
+            {
+              "name": "Reindex cards",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('202, or 409 while one runs', () => pm.expect(pm.response.code).to.be.oneOf([202, 409]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/reindex/cards",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "reindex",
+                    "cards"
+                  ]
+                },
+                "description": "Background rebuild: new index from MariaDB (template applies) → refresh + count check → atomic alias switch → replay outbox events since the start → delete older indices (keeping one). REINDEX log lines; 409 while one runs."
+              }
+            },
+            {
+              "name": "Consistency after the reindex",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('consistent', () => pm.expect(pm.response.json().isConsistent).to.be.true);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/diagnostics/consistency",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "diagnostics",
+                    "consistency"
+                  ]
+                },
+                "description": "Compares every card id and version in MariaDB with the index: missingInEs, orphanedInEs, staleInEs ({count, ids ≤ 50}). Read-only. Pending outbox events show up as drift until delivered."
+              }
+            }
+          ],
+          "description": "Add a field to src/Grimoire.Server.Search/Cards/Templates/grimoire-cards.json (and CardDocument), restart the API, then run \"Reindex cards\" while sending writes (e.g. the Cards folder in the Runner). Watch the REINDEX lines: new index → count check → alias switch → requeued events. Kibana: GET _alias/cards shows the switch; the previous index stays for rollback."
+        }
+      ],
+      "description": "Learning scenarios (see CLAUDE.md). 5 (stale write) is on the cut list; 7 (deep paging) is Cards → \"Search: deep paging\". Run each subfolder in order with the Collection Runner."
+    }
+  ],
+  "variable": [
+    {
+      "key": "userName",
+      "value": ""
+    }
+  ]
+}

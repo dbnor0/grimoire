@@ -1,0 +1,80 @@
+{
+  "index_patterns": ["cards-*"],
+  "priority": 100,
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0,
+      "refresh_interval": "1s",
+      "analysis": {
+        "analyzer": {
+          "card_name": {
+            "type": "custom",
+            "tokenizer": "standard",
+            "filter": ["lowercase", "asciifolding"]
+          },
+          "card_text": {
+            "type": "custom",
+            "tokenizer": "standard",
+            "filter": ["english_possessive", "lowercase", "asciifolding", "english_stemmer"]
+          }
+        },
+        "filter": {
+          "english_possessive": { "type": "stemmer", "language": "possessive_english" },
+          "english_stemmer": { "type": "stemmer", "language": "english" }
+        },
+        "normalizer": {
+          "lowercase_ascii": {
+            "type": "custom",
+            "filter": ["lowercase", "asciifolding"]
+          }
+        }
+      }
+    },
+    "mappings": {
+      "dynamic": "strict",
+      "properties": {
+        "id": { "type": "keyword" },
+        "oracleId": { "type": "keyword" },
+        "source": { "type": "keyword" },
+        "name": {
+          "type": "text",
+          "analyzer": "card_name",
+          "fields": {
+            "keyword": { "type": "keyword", "normalizer": "lowercase_ascii" }
+          }
+        },
+        "nameSuggest": { "type": "search_as_you_type", "analyzer": "card_name" },
+        "manaCost": { "type": "keyword" },
+        "manaValue": { "type": "float" },
+        "typeLine": { "type": "text", "analyzer": "card_name" },
+        "supertypes": { "type": "keyword" },
+        "types": { "type": "keyword" },
+        "subtypes": { "type": "keyword" },
+        "oracleText": { "type": "text", "analyzer": "card_text" },
+        "power": { "type": "keyword" },
+        "toughness": { "type": "keyword" },
+        "loyalty": { "type": "keyword" },
+        "powerValue": { "type": "float" },
+        "toughnessValue": { "type": "float" },
+        "colors": { "type": "keyword" },
+        "colorIdentity": { "type": "keyword" },
+        "colorCount": { "type": "integer" },
+        "keywords": { "type": "keyword" },
+        "legalIn": { "type": "keyword" },
+        "bannedIn": { "type": "keyword" },
+        "restrictedIn": { "type": "keyword" },
+        "rarity": { "type": "keyword" },
+        "setCode": { "type": "keyword" },
+        "releasedAt": { "type": "date", "format": "strict_date" },
+        "priceUsd": { "type": "scaled_float", "scaling_factor": 100 },
+        "edhrecRank": { "type": "integer" },
+        "imageUrl": { "type": "keyword", "index": false },
+        "faces": { "type": "object", "enabled": false },
+        "updatedAt": { "type": "long" },
+        "version": { "type": "keyword" },
+        "indexedAt": { "type": "date" }
+      }
+    }
+  }
+}

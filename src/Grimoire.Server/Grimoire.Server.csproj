@@ -1,0 +1,18 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Quartz" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Grimoire.Common\Grimoire.Common.csproj" />
+    <ProjectReference Include="..\Grimoire.Server.Database\Grimoire.Server.Database.csproj" />
+    <ProjectReference Include="..\Grimoire.Server.Search\Grimoire.Server.Search.csproj" />
+    <ProjectReference Include="..\Grimoire.Server.FileStorage\Grimoire.Server.FileStorage.csproj" />
+  </ItemGroup>
+
+</Project>

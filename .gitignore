@@ -1,0 +1,20 @@
+bin/
+obj/
+.vs/
+.idea/
+*.user
+*.suo
+TestResults/
+
+# Frontend
+web/node_modules/
+web/dist/
+
+# Scryfall bulk file cache
+data/*
+!data/.gitkeep
+
+# Claude's scratchpad: throwaway checks, run logs
+.scratch/
+CLAUDE.md
+docs

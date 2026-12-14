@@ -1,0 +1,22 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- Pins EF Core's transitive dependencies to 9.0.23 so nothing drags in EF Core 10 (Pomelo has no EF 10 release). -->
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="9.0.23" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="9.0.23" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.23" />
+    <PackageVersion Include="Pomelo.EntityFrameworkCore.MySql" Version="9.0.0" />
+    <!-- Transitive pin only: Pomelo 9.0.0 pulls MySqlConnector 2.4.0, affected by GHSA-473q-m89c-ghf8 (fixed in 2.6.1). -->
+    <PackageVersion Include="MySqlConnector" Version="2.6.2" />
+    <PackageVersion Include="Elastic.Clients.Elasticsearch" Version="9.6.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
+    <!-- S3 client for SeaweedFS (any S3-compatible store). -->
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.4" />
+    <!-- Background chores (the card import), in-memory job store. -->
+    <PackageVersion Include="Quartz" Version="4.9.2" />
+    <PackageVersion Include="Quartz.Extensions.Hosting" Version="4.9.2" />
+  </ItemGroup>
+</Project>

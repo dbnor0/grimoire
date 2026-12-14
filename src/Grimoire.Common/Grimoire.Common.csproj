@@ -1,0 +1,5 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Domain models, Result, OperationTimer, parsing helpers. No project references, no packages. -->
+
+</Project>

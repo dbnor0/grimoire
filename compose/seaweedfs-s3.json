@@ -1,0 +1,11 @@
+{
+  "identities": [
+    {
+      "name": "grimoire",
+      "credentials": [
+        { "accessKey": "grimoire", "secretKey": "grimoire" }
+      ],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}
